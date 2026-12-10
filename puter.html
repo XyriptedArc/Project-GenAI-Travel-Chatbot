@@ -1,0 +1,1177 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="{{THEME}}">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>T-800 Personal Travel Chatbot</title>
+  <link rel="stylesheet" href="/style.css">
+  <script src="https://js.puter.com/v2/"></script>
+</head>
+<body>
+  <div class="app-shell">
+    <!-- TOP HUD BAR -->
+    <header class="hud-topbar">
+      <div class="topbar-left">
+        <span class="brand-dot" id="topbar-dot"></span>
+        <span class="conv-title" id="conv-title">{{CONV_TITLE}}</span>
+        <span class="hud-pill" id="ml-badge" title="XGBoost + Zero-Shot Stratified CV Quality">
+          ML Acc: {{ML_ACC}} | Prec: {{ML_PREC}} | Rec: {{ML_REC}}
+        </span>
+      </div>
+      <div class="topbar-right">
+        <span class="hud-pill clickable" id="puter-auth-pill" title="Click to sign in or switch Puter.js account">
+          Puter.js: Checking...
+        </span>
+        <button class="hud-pill clickable" id="quick-theme-btn" type="button" title="Toggle Light / Dark Mode">
+          {{THEME_ICON}}
+        </button>
+      </div>
+    </header>
+
+    <!-- ONLY SCROLLABLE REGION: CHAT Q&A THREAD -->
+    <main id="chat-scroll" aria-live="polite"></main>
+
+    <!-- TERMINATOR T-800 CYBERNETIC INPUT CONSOLE -->
+    <section class="terminator-wrapper">
+      <div class="terminator-dock" id="terminator-dock">
+        <div class="t800-header-strip">
+          <div class="t800-eye-cluster">
+            <div class="t800-eye" id="t800-eye" title="T-800 Optical Scanner"></div>
+            <div class="t800-title-stack">
+              <span class="t800-label">T-800 TRAVEL CONSOLE</span>
+              <span class="t800-sub" id="hud-status-readout">SYSTEM READY // XGBOOST + ZERO-SHOT ONLINE</span>
+            </div>
+          </div>
+
+          <div class="t800-controls">
+            <select id="model-select" class="t800-select" title="Select Puter.js AI Model">
+              <option value="gpt-4o-mini">gpt-4o-mini (Vision)</option>
+              <option value="gpt-4o">gpt-4o (Vision)</option>
+              <option value="claude-sonnet-4">claude-sonnet-4 (Vision)</option>
+              <option value="gemini-2.5-flash">gemini-2.5-flash (Vision)</option>
+              <option value="deepseek-chat">deepseek-chat</option>
+              <option value="o3-mini">o3-mini</option>
+            </select>
+
+            <select id="format-select" class="t800-select" title="Output Table Format">
+              <option value="auto">Table: Auto (XGBoost)</option>
+              <option value="pros_cons">Table: Pros &amp; Cons</option>
+              <option value="sickness">Table: Sickness &amp; Remedies</option>
+              <option value="itinerary">Table: Day-by-Day Itinerary</option>
+              <option value="budget">Table: Budget Breakdown</option>
+              <option value="hotels">Table: Hotels &amp; Areas</option>
+              <option value="transport">Table: Flights &amp; Transit</option>
+              <option value="food">Table: Food &amp; Dining</option>
+              <option value="freeform">Freeform Markdown</option>
+            </select>
+
+            <select id="voice-lang" class="t800-select" style="max-width:96px;" title="Voice Recognition Language">
+              <option value="en-US">EN-US</option>
+              <option value="id-ID">ID-ID</option>
+              <option value="en-GB">EN-GB</option>
+              <option value="ja-JP">JA-JP</option>
+              <option value="es-ES">ES-ES</option>
+              <option value="fr-FR">FR-FR</option>
+              <option value="zh-CN">ZH-CN</option>
+            </select>
+
+            <label class="t800-chip-toggle" title="Automatically submit after voice dictation stops">
+              <input type="checkbox" id="voice-autosend">
+              Auto-Send
+            </label>
+          </div>
+        </div>
+
+        <!-- Uploaded Photos / CSV / Audio Preview Tray -->
+        <div id="attachment-tray"></div>
+
+        <!-- Command Input Bar -->
+        <div class="t800-input-row">
+          <input
+            type="file"
+            id="file-input"
+            multiple
+            accept="image/*,.csv,.txt,.json,audio/*"
+            style="display:none"
+          >
+          <button
+            type="button"
+            id="upload-btn"
+            class="t800-icon-btn"
+            title="Upload photos, images, CSV travel files, or audio media"
+          >
+            📎
+          </button>
+
+          <button
+            type="button"
+            id="voice-btn"
+            class="t800-icon-btn"
+            title="Voice Recognition (Speak to type into chatbot)"
+          >
+            🎤
+          </button>
+
+          <textarea
+            id="prompt-input"
+            rows="1"
+            placeholder="Ask about itineraries, Pros & Cons tables, travel sickness remedies, upload a photo or .csv, or click 🎤 to speak..."
+          ></textarea>
+
+          <button type="button" id="send-btn" class="t800-send-btn">
+            SEND
+          </button>
+        </div>
+
+        <div class="status-line">
+          <span id="status-left">Drag &amp; drop photos/CSV here or press Enter to send (Shift+Enter for newline).</span>
+          <span id="voice-live" class="voice-live-text"></span>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    // Injected server configuration
+    const BOOT = {{BOOT_JSON}};
+
+    const chatScroll = document.getElementById("chat-scroll");
+    const promptInput = document.getElementById("prompt-input");
+    const sendBtn = document.getElementById("send-btn");
+    const uploadBtn = document.getElementById("upload-btn");
+    const fileInput = document.getElementById("file-input");
+    const voiceBtn = document.getElementById("voice-btn");
+    const voiceLang = document.getElementById("voice-lang");
+    const voiceAutoSend = document.getElementById("voice-autosend");
+    const voiceLive = document.getElementById("voice-live");
+    const modelSelect = document.getElementById("model-select");
+    const formatSelect = document.getElementById("format-select");
+    const attachmentTray = document.getElementById("attachment-tray");
+    const terminatorDock = document.getElementById("terminator-dock");
+    const t800Eye = document.getElementById("t800-eye");
+    const hudStatus = document.getElementById("hud-status-readout");
+    const puterAuthPill = document.getElementById("puter-auth-pill");
+    const quickThemeBtn = document.getElementById("quick-theme-btn");
+    const convTitleEl = document.getElementById("conv-title");
+
+    let conversationId = BOOT.conversation_id;
+    let messages = Array.isArray(BOOT.messages) ? BOOT.messages : [];
+    let pendingAttachments = []; // { type: 'image'|'csv'|'audio'|'text', name, dataUrl?, text?, csvSummary?, fileObj? }
+    let activeCsvSnippet = "";
+    let activeCsvName = "";
+    let isBusy = false;
+
+    const CATEGORIES = BOOT.categories || [
+      "Itinerary & Trip Planning",
+      "Budget & Cost Estimation",
+      "Pros & Cons / Comparison",
+      "Health, Safety & Sickness",
+      "Accommodation & Hotels",
+      "Flights & Transportation",
+      "Food & Dining",
+      "Attractions & Activities"
+    ];
+
+    /* ==================== THEME SYNC ==================== */
+    function setTheme(theme) {
+      document.documentElement.setAttribute("data-theme", theme);
+      quickThemeBtn.textContent = theme === "dark" ? "☀️ Light" : "🌙 Dark";
+    }
+    setTheme(BOOT.theme || "dark");
+
+    quickThemeBtn.addEventListener("click", async () => {
+      const current = document.documentElement.getAttribute("data-theme") || "dark";
+      const next = current === "dark" ? "light" : "dark";
+      setTheme(next);
+      try {
+        await apiFetch("/api/theme", { theme: next });
+      } catch (e) { /* non-fatal */ }
+    });
+
+    /* ==================== API BRIDGE HELPER ==================== */
+    async function apiFetch(path, bodyObj = null) {
+      const opts = {
+        method: bodyObj ? "POST" : "GET",
+        headers: {
+          "Content-Type": "application/json",
+          "X-Auth-Token": BOOT.api_token
+        }
+      };
+      if (bodyObj) opts.body = JSON.stringify(bodyObj);
+      const res = await fetch(path, opts);
+      if (!res.ok) {
+        const txt = await res.text();
+        throw new Error(`API ${path} failed (${res.status}): ${txt}`);
+      }
+      return res.json();
+    }
+
+    /* ==================== PUTER.JS AUTH & DYNAMIC MODELS ==================== */
+    async function refreshPuterAuth(promptIfMissing = false) {
+      if (typeof puter === "undefined") {
+        puterAuthPill.textContent = "Puter.js: Offline";
+        puterAuthPill.className = "hud-pill warn";
+        return false;
+      }
+      try {
+        let signedIn = puter.auth && typeof puter.auth.isSignedIn === "function"
+          ? puter.auth.isSignedIn()
+          : false;
+
+        if (!signedIn && promptIfMissing) {
+          await puter.auth.signIn();
+          signedIn = puter.auth.isSignedIn();
+        }
+
+        if (signedIn) {
+          let uname = "Connected";
+          try {
+            const u = await puter.auth.getUser();
+            if (u && u.username) uname = "@" + u.username;
+          } catch (_) {}
+          puterAuthPill.textContent = "Puter.js: " + uname;
+          puterAuthPill.className = "hud-pill ok clickable";
+          if (!BOOT.puter_linked) {
+            BOOT.puter_linked = true;
+            apiFetch("/api/puter-linked", { puter_username: uname.replace(/^@/, "") }).catch(() => {});
+          }
+          return true;
+        } else {
+          puterAuthPill.textContent = "Sign in to Puter.js";
+          puterAuthPill.className = "hud-pill warn clickable";
+          return false;
+        }
+      } catch (err) {
+        puterAuthPill.textContent = "Sign in to Puter.js";
+        puterAuthPill.className = "hud-pill warn clickable";
+        return false;
+      }
+    }
+
+    puterAuthPill.addEventListener("click", async () => {
+      await refreshPuterAuth(true);
+      await loadPuterModels();
+    });
+
+    async function loadPuterModels() {
+      if (typeof puter === "undefined" || !puter.ai || typeof puter.ai.listModels !== "function") {
+        return;
+      }
+      try {
+        const rawModels = await puter.ai.listModels();
+        if (!Array.isArray(rawModels) || rawModels.length === 0) return;
+
+        const prevVal = modelSelect.value || "gpt-4o-mini";
+        const seen = new Set();
+        const curatedTop = [
+          "gpt-4o-mini",
+          "gpt-4o",
+          "gpt-5-nano",
+          "gpt-5-mini",
+          "claude-sonnet-4",
+          "claude-3-7-sonnet",
+          "gemini-2.5-flash",
+          "gemini-2.5-pro",
+          "deepseek-chat",
+          "o3-mini"
+        ];
+
+        const extracted = [];
+        for (const m of rawModels) {
+          const id = typeof m === "string" ? m : (m.id || m.name || m.model);
+          if (!id || seen.has(id)) continue;
+          seen.add(id);
+          const provider = typeof m === "object" && m.provider ? m.provider : "";
+          const visionHint = /gpt-4o|gpt-5|gpt-6|claude|gemini|vision|vl|pixtral|llama-4/i.test(id);
+          extracted.push({ id, provider, vision: visionHint });
+        }
+
+        // Prioritize curated models first, then remaining sorted alphabetically (limit 90 for snappy UX)
+        const priority = [];
+        const rest = [];
+        for (const item of extracted) {
+          if (curatedTop.includes(item.id)) priority.push(item);
+          else rest.push(item);
+        }
+        priority.sort((a, b) => curatedTop.indexOf(a.id) - curatedTop.indexOf(b.id));
+        rest.sort((a, b) => a.id.localeCompare(b.id));
+        const finalList = [...priority, ...rest.slice(0, 80)];
+
+        if (finalList.length > 0) {
+          modelSelect.innerHTML = "";
+          for (const item of finalList) {
+            const opt = document.createElement("option");
+            opt.value = item.id;
+            const badge = item.vision ? " [Vision]" : "";
+            const prov = item.provider ? ` (${item.provider})` : "";
+            opt.textContent = `${item.id}${badge}${prov}`;
+            modelSelect.appendChild(opt);
+          }
+          if ([...modelSelect.options].some(o => o.value === prevVal)) {
+            modelSelect.value = prevVal;
+          }
+        }
+      } catch (err) {
+        console.warn("Could not list dynamic Puter models, keeping defaults:", err);
+      }
+    }
+
+    /* ==================== SAFE GFM MARKDOWN + TABLE RENDERER ==================== */
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    function renderInlineMarkdown(text) {
+      let s = escapeHtml(text);
+      // Inline code
+      s = s.replace(/`([^`]+)`/g, "<code>$1</code>");
+      // Bold + italic
+      s = s.replace(/\*\*\*([^*]+)\*\*\*/g, "<strong><em>$1</em></strong>");
+      s = s.replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>");
+      s = s.replace(/\*([^*]+)\*/g, "<em>$1</em>");
+      // Links
+      s = s.replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, '<a href="$2" target="_blank" rel="noopener noreferrer">$1</a>');
+      return s;
+    }
+
+    function splitTableRow(line) {
+      let trimmed = line.trim();
+      if (trimmed.startsWith("|")) trimmed = trimmed.slice(1);
+      if (trimmed.endsWith("|")) trimmed = trimmed.slice(0, -1);
+      return trimmed.split("|").map(cell => cell.trim());
+    }
+
+    function isTableSeparator(line) {
+      const cells = splitTableRow(line);
+      return cells.length >= 2 && cells.every(c => /^:?-{2,}:?$/.test(c));
+    }
+
+    let tableCounter = 0;
+
+    function renderMarkdown(md) {
+      const lines = String(md || "").replace(/\r\n/g, "\n").split("\n");
+      let html = "";
+      let i = 0;
+      let inCode = false;
+      let codeBuf = [];
+
+      while (i < lines.length) {
+        const line = lines[i];
+
+        // Fenced code blocks
+        if (line.trim().startsWith("```")) {
+          if (!inCode) {
+            inCode = true;
+            codeBuf = [];
+          } else {
+            inCode = false;
+            html += `<pre><code>${escapeHtml(codeBuf.join("\n"))}</code></pre>`;
+          }
+          i++;
+          continue;
+        }
+        if (inCode) {
+          codeBuf.push(line);
+          i++;
+          continue;
+        }
+
+        // GFM Markdown Table detection
+        if (
+          line.includes("|") &&
+          i + 1 < lines.length &&
+          lines[i + 1].includes("|") &&
+          isTableSeparator(lines[i + 1])
+        ) {
+          const headers = splitTableRow(line);
+          i += 2;
+          const rows = [];
+          while (i < lines.length && lines[i].includes("|") && lines[i].trim() !== "") {
+            rows.push(splitTableRow(lines[i]));
+            i++;
+          }
+          tableCounter++;
+          const tid = `travel-tbl-${tableCounter}`;
+          html += `<div class="table-wrap">
+            <div class="table-toolbar">
+              <span>STRUCTURED TRAVEL TABLE (${rows.length} rows)</span>
+              <div class="table-toolbar-actions">
+                <button class="tbl-btn" type="button" onclick="copyTableText('${tid}')">Copy</button>
+                <button class="tbl-btn" type="button" onclick="exportTableCsv('${tid}')">Export CSV</button>
+              </div>
+            </div>
+            <div class="table-scroll">
+              <table class="travel-table" id="${tid}">
+                <thead><tr>${headers.map(h => `<th>${renderInlineMarkdown(h)}</th>`).join("")}</tr></thead>
+                <tbody>
+                  ${rows.map(r => `<tr>${headers.map((_, idx) => `<td>${renderInlineMarkdown(r[idx] || "")}</td>`).join("")}</tr>`).join("")}
+                </tbody>
+              </table>
+            </div>
+          </div>`;
+          continue;
+        }
+
+        // Headings
+        const hMatch = line.match(/^(#{1,4})\s+(.+)$/);
+        if (hMatch) {
+          const level = hMatch[1].length;
+          html += `<h${level}>${renderInlineMarkdown(hMatch[2])}</h${level}>`;
+          i++;
+          continue;
+        }
+
+        // Blockquote
+        if (line.trim().startsWith(">")) {
+          const bq = [];
+          while (i < lines.length && lines[i].trim().startsWith(">")) {
+            bq.push(lines[i].trim().replace(/^>\s?/, ""));
+            i++;
+          }
+          html += `<blockquote>${bq.map(renderInlineMarkdown).join("<br>")}</blockquote>`;
+          continue;
+        }
+
+        // Unordered list
+        if (/^\s*[-*•]\s+/.test(line)) {
+          html += "<ul>";
+          while (i < lines.length && /^\s*[-*•]\s+/.test(lines[i])) {
+            html += `<li>${renderInlineMarkdown(lines[i].replace(/^\s*[-*•]\s+/, ""))}</li>`;
+            i++;
+          }
+          html += "</ul>";
+          continue;
+        }
+
+        // Ordered list
+        if (/^\s*\d+\.\s+/.test(line)) {
+          html += "<ol>";
+          while (i < lines.length && /^\s*\d+\.\s+/.test(lines[i])) {
+            html += `<li>${renderInlineMarkdown(lines[i].replace(/^\s*\d+\.\s+/, ""))}</li>`;
+            i++;
+          }
+          html += "</ol>";
+          continue;
+        }
+
+        // Empty line
+        if (line.trim() === "") {
+          i++;
+          continue;
+        }
+
+        // Paragraph
+        const para = [];
+        while (
+          i < lines.length &&
+          lines[i].trim() !== "" &&
+          !lines[i].trim().startsWith("```") &&
+          !/^(#{1,4})\s+/.test(lines[i]) &&
+          !/^\s*[-*•]\s+/.test(lines[i]) &&
+          !/^\s*\d+\.\s+/.test(lines[i]) &&
+          !(lines[i].includes("|") && i + 1 < lines.length && isTableSeparator(lines[i + 1]))
+        ) {
+          para.push(renderInlineMarkdown(lines[i]));
+          i++;
+        }
+        html += `<p>${para.join("<br>")}</p>`;
+      }
+
+      if (inCode && codeBuf.length) {
+        html += `<pre><code>${escapeHtml(codeBuf.join("\n"))}</code></pre>`;
+      }
+      return html;
+    }
+
+    window.copyTableText = function(tableId) {
+      const tbl = document.getElementById(tableId);
+      if (!tbl) return;
+      const lines = [...tbl.querySelectorAll("tr")].map(tr =>
+        [...tr.children].map(td => td.innerText.replace(/\s+/g, " ").trim()).join("\t")
+      );
+      navigator.clipboard?.writeText(lines.join("\n")).catch(() => {});
+    };
+
+    window.exportTableCsv = function(tableId) {
+      const tbl = document.getElementById(tableId);
+      if (!tbl) return;
+      const csvLines = [...tbl.querySelectorAll("tr")].map(tr =>
+        [...tr.children]
+          .map(td => `"${td.innerText.replace(/"/g, '""').replace(/\s+/g, " ").trim()}"`)
+          .join(",")
+      );
+      const blob = new Blob([csvLines.join("\n")], { type: "text/csv;charset=utf-8;" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `${tableId}.csv`;
+      a.click();
+      URL.revokeObjectURL(url);
+    };
+
+    /* ==================== CHAT THREAD RENDERING ==================== */
+    function renderAllMessages() {
+      chatScroll.innerHTML = "";
+      if (!messages.length) {
+        chatScroll.innerHTML = `
+          <div class="welcome-card">
+            <h2>✈️ T-800 Personal Travel Assistant</h2>
+            <p>
+              Powered by <strong>Puter.js</strong> + <strong>osunlp/TravelPlanner</strong> +
+              <strong>XGBoost &amp; Zero-Shot</strong> Anti-Drift Intelligence.<br>
+              Ask travel questions, request structured <strong>Pros &amp; Cons</strong> or
+              <strong>Travel Sickness</strong> tables, upload photos &amp; CSV files, or speak via 🎤 voice input.
+            </p>
+            <div class="quick-grid">
+              <button class="quick-btn" type="button" onclick="useQuickPrompt('Compare the pros and cons of traveling to Bali vs Tokyo for a 7-day vacation in a table.', 'pros_cons')">
+                <strong>⚖️ Pros &amp; Cons Table</strong>
+                Compare Bali vs Tokyo for a 7-day vacation
+              </button>
+              <button class="quick-btn" type="button" onclick="useQuickPrompt('List common travel sicknesses (motion sickness, traveler diarrhea, altitude sickness, jet lag) and how to deal with each in a table.', 'sickness')">
+                <strong>🩺 Sickness &amp; Remedies Table</strong>
+                Motion sickness, Bali belly, altitude &amp; jet lag guide
+              </button>
+              <button class="quick-btn" type="button" onclick="useQuickPrompt('Plan a 5-day trip to Kyoto and Osaka for 2 people on a $2100 budget as a daily itinerary table.', 'itinerary')">
+                <strong>🗺️ 5-Day TravelPlanner Itinerary</strong>
+                Kyoto &amp; Osaka day-by-day schedule on $2100
+              </button>
+              <button class="quick-btn" type="button" onclick="useQuickPrompt('Estimate a complete 5-day budget breakdown table for Barcelona comparing budget, mid-range, and luxury tiers.', 'budget')">
+                <strong>💰 Budget Breakdown Table</strong>
+                Barcelona 5-day cost comparison across tiers
+              </button>
+            </div>
+          </div>
+        `;
+        return;
+      }
+
+      for (let idx = 0; idx < messages.length; idx++) {
+        appendMessageDom(messages[idx], idx);
+      }
+      scrollToBottom();
+    }
+
+    window.useQuickPrompt = function(text, fmt = "auto") {
+      promptInput.value = text;
+      formatSelect.value = fmt;
+      autoResizeTextarea();
+      sendMessage();
+    };
+
+    function appendMessageDom(msg, idx) {
+      const row = document.createElement("div");
+      row.className = `msg-row ${msg.role}`;
+
+      const meta = document.createElement("div");
+      meta.className = "msg-meta";
+      const who = msg.role === "user" ? `👤 ${BOOT.username}` : `🤖 T-800 Travel AI${msg.model ? " · " + msg.model : ""}`;
+      const timeStr = msg.created_at ? msg.created_at.slice(11, 16) : "";
+      meta.textContent = timeStr ? `${who} · ${timeStr}` : who;
+      row.appendChild(meta);
+
+      const bubble = document.createElement("div");
+      bubble.className = "msg-bubble";
+
+      // Attachments preview inside message
+      if (Array.isArray(msg.attachments) && msg.attachments.length > 0) {
+        const attWrap = document.createElement("div");
+        attWrap.className = "msg-attachments";
+        for (const a of msg.attachments) {
+          if (a.type === "image" && a.previewUrl) {
+            const img = document.createElement("img");
+            img.src = a.previewUrl;
+            img.alt = a.name || "Uploaded image";
+            img.className = "msg-attach-img";
+            attWrap.appendChild(img);
+          } else {
+            const chip = document.createElement("span");
+            chip.className = "msg-attach-chip";
+            chip.textContent = `${a.type === "csv" ? "📊" : a.type === "audio" ? "🔊" : "📄"} ${a.name}`;
+            attWrap.appendChild(chip);
+          }
+        }
+        bubble.appendChild(attWrap);
+      }
+
+      const contentDiv = document.createElement("div");
+      if (msg.role === "assistant") {
+        contentDiv.innerHTML = renderMarkdown(msg.content);
+      } else {
+        contentDiv.textContent = msg.content;
+      }
+      bubble.appendChild(contentDiv);
+      row.appendChild(bubble);
+
+      // ML Telemetry & Anti-Drift Feedback Bar for assistant replies
+      if (msg.role === "assistant" && msg.intent) {
+        const prevUserMsg = idx > 0 && messages[idx - 1].role === "user" ? messages[idx - 1].content : "";
+        const footer = document.createElement("div");
+        footer.className = "ml-footer";
+        const confPct = Math.round((Number(msg.confidence) || 0) * 100);
+        footer.innerHTML = `
+          <div class="ml-badges">
+            <span class="ml-tag">XGBoost + Zero-Shot: ${escapeHtml(msg.intent)}</span>
+            <span>Confidence: <strong>${confPct}%</strong></span>
+          </div>
+          <div class="fb-controls">
+            <button type="button" class="fb-btn" data-act="up">👍 Accurate</button>
+            <select class="fb-select" title="Correct intent if misclassified (Anti-Drift)">
+              <option value="">Fix intent...</option>
+              ${CATEGORIES.map(c => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join("")}
+            </select>
+          </div>
+        `;
+        const upBtn = footer.querySelector('[data-act="up"]');
+        const fixSel = footer.querySelector(".fb-select");
+        upBtn.addEventListener("click", async () => {
+          upBtn.textContent = "✅ Logged";
+          upBtn.disabled = true;
+          await apiFetch("/api/feedback", {
+            query: prevUserMsg,
+            predicted_intent: msg.intent,
+            corrected_intent: msg.intent,
+            confidence: msg.confidence || 0,
+            helpful: true
+          }).catch(() => {});
+        });
+        fixSel.addEventListener("change", async () => {
+          if (!fixSel.value) return;
+          const corrected = fixSel.value;
+          fixSel.disabled = true;
+          upBtn.textContent = `🛠 Corrected -> ${corrected}`;
+          upBtn.disabled = true;
+          await apiFetch("/api/feedback", {
+            query: prevUserMsg,
+            predicted_intent: msg.intent,
+            corrected_intent: corrected,
+            confidence: msg.confidence || 0,
+            helpful: false
+          }).catch(() => {});
+        });
+        row.appendChild(footer);
+      }
+
+      chatScroll.appendChild(row);
+    }
+
+    function scrollToBottom() {
+      chatScroll.scrollTop = chatScroll.scrollHeight;
+    }
+
+    /* ==================== FILE, IMAGE, CSV & MEDIA UPLOAD ==================== */
+    uploadBtn.addEventListener("click", () => fileInput.click());
+
+    fileInput.addEventListener("change", (e) => {
+      handleFiles(e.target.files);
+      fileInput.value = "";
+    });
+
+    terminatorDock.addEventListener("dragover", (e) => {
+      e.preventDefault();
+      terminatorDock.classList.add("drag-over");
+    });
+    terminatorDock.addEventListener("dragleave", () => {
+      terminatorDock.classList.remove("drag-over");
+    });
+    terminatorDock.addEventListener("drop", (e) => {
+      e.preventDefault();
+      terminatorDock.classList.remove("drag-over");
+      if (e.dataTransfer?.files?.length) {
+        handleFiles(e.dataTransfer.files);
+      }
+    });
+
+    // Paste images directly from clipboard
+    promptInput.addEventListener("paste", (e) => {
+      const items = e.clipboardData?.items || [];
+      const files = [];
+      for (const it of items) {
+        if (it.kind === "file") {
+          const f = it.getAsFile();
+          if (f) files.push(f);
+        }
+      }
+      if (files.length) handleFiles(files);
+    });
+
+    function resizeImageToDataUrl(file, maxDim = 1400) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onerror = reject;
+        reader.onload = () => {
+          const img = new Image();
+          img.onerror = () => resolve(reader.result);
+          img.onload = () => {
+            const scale = Math.min(1, maxDim / Math.max(img.width, img.height));
+            if (scale >= 1) return resolve(reader.result);
+            const canvas = document.createElement("canvas");
+            canvas.width = Math.round(img.width * scale);
+            canvas.height = Math.round(img.height * scale);
+            const ctx = canvas.getContext("2d");
+            ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+            resolve(canvas.toDataURL("image/jpeg", 0.88));
+          };
+          img.src = reader.result;
+        };
+        reader.readAsDataURL(file);
+      });
+    }
+
+    async function handleFiles(fileList) {
+      const files = Array.from(fileList || []);
+      for (const file of files) {
+        const lower = file.name.toLowerCase();
+        if (file.type.startsWith("image/") || /\.(png|jpe?g|webp|gif|bmp)$/i.test(lower)) {
+          const dataUrl = await resizeImageToDataUrl(file);
+          pendingAttachments.push({
+            type: "image",
+            name: file.name,
+            dataUrl,
+            previewUrl: dataUrl
+          });
+        } else if (lower.endsWith(".csv")) {
+          const text = await file.text();
+          let summaryText = text.slice(0, 3000);
+          try {
+            const mediaNames = pendingAttachments.map(a => a.name);
+            const analysis = await apiFetch("/api/csv/analyze", {
+              filename: file.name,
+              csv_text: text,
+              related_media_names: mediaNames
+            });
+            activeCsvName = file.name;
+            activeCsvSnippet = `CSV File: ${analysis.filename} (${analysis.rows} rows, cols: ${analysis.columns.join(", ")})\n` +
+              `Sample rows: ${JSON.stringify(analysis.preview.slice(0, 5))}` +
+              (analysis.media_matches?.length ? `\nMatched Media Rows: ${JSON.stringify(analysis.media_matches)}` : "");
+            summaryText = activeCsvSnippet;
+            hudStatus.textContent = `CSV LOADED: ${file.name} (${analysis.rows} ROWS INDEXED)`;
+          } catch (err) {
+            activeCsvName = file.name;
+            activeCsvSnippet = text.slice(0, 2200);
+          }
+          pendingAttachments.push({
+            type: "csv",
+            name: file.name,
+            text: summaryText
+          });
+        } else if (file.type.startsWith("audio/") || /\.(mp3|wav|m4a|ogg|webm)$/i.test(lower)) {
+          pendingAttachments.push({
+            type: "audio",
+            name: file.name,
+            fileObj: file
+          });
+        } else {
+          const text = await file.text();
+          pendingAttachments.push({
+            type: "text",
+            name: file.name,
+            text: text.slice(0, 3000)
+          });
+        }
+      }
+      renderAttachmentTray();
+    }
+
+    function renderAttachmentTray() {
+      attachmentTray.innerHTML = "";
+      if (!pendingAttachments.length) {
+        attachmentTray.classList.remove("has-items");
+        return;
+      }
+      attachmentTray.classList.add("has-items");
+      pendingAttachments.forEach((att, idx) => {
+        const el = document.createElement("div");
+        el.className = "att-item";
+        if (att.type === "image") {
+          const img = document.createElement("img");
+          img.src = att.previewUrl;
+          img.className = "att-thumb";
+          el.appendChild(img);
+        } else {
+          const icon = document.createElement("span");
+          icon.textContent = att.type === "csv" ? "📊" : att.type === "audio" ? "🔊" : "📄";
+          el.appendChild(icon);
+        }
+        const nameSpan = document.createElement("span");
+        nameSpan.textContent = att.name;
+        el.appendChild(nameSpan);
+
+        const rm = document.createElement("button");
+        rm.type = "button";
+        rm.className = "att-remove";
+        rm.textContent = "×";
+        rm.onclick = () => {
+          pendingAttachments.splice(idx, 1);
+          renderAttachmentTray();
+        };
+        el.appendChild(rm);
+        attachmentTray.appendChild(el);
+      });
+    }
+
+    /* ==================== VOICE RECOGNITION (SPEECH-TO-TEXT) ==================== */
+    const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+    let recognition = null;
+    let isListening = false;
+    let mediaRecorder = null;
+    let recordedChunks = [];
+
+    function setVoiceUi(active, note = "") {
+      isListening = active;
+      voiceBtn.classList.toggle("recording", active);
+      t800Eye.classList.toggle("listening", active);
+      voiceLive.textContent = note;
+      if (active) {
+        hudStatus.textContent = "VOICE SCANNER ACTIVE // LISTENING...";
+      } else if (!isBusy) {
+        hudStatus.textContent = "SYSTEM READY // XGBOOST + ZERO-SHOT ONLINE";
+      }
+    }
+
+    voiceBtn.addEventListener("click", async () => {
+      if (isListening) {
+        if (recognition) {
+          try { recognition.stop(); } catch (_) {}
+        }
+        if (mediaRecorder && mediaRecorder.state === "recording") {
+          mediaRecorder.stop();
+        }
+        setVoiceUi(false, "");
+        return;
+      }
+
+      if (SpeechRec) {
+        try {
+          recognition = new SpeechRec();
+          recognition.lang = voiceLang.value || "en-US";
+          recognition.interimResults = true;
+          recognition.continuous = false;
+
+          const baseText = promptInput.value.trim();
+          let finalTranscript = "";
+
+          recognition.onstart = () => setVoiceUi(true, "🎙 Listening... speak your travel query");
+          recognition.onresult = (event) => {
+            let interim = "";
+            for (let i = event.resultIndex; i < event.results.length; i++) {
+              const t = event.results[i][0].transcript;
+              if (event.results[i].isFinal) finalTranscript += t + " ";
+              else interim += t;
+            }
+            const merged = [baseText, finalTranscript.trim(), interim.trim()].filter(Boolean).join(" ");
+            promptInput.value = merged;
+            autoResizeTextarea();
+            voiceLive.textContent = interim ? `Hearing: "${interim}"` : "Voice captured!";
+          };
+          recognition.onerror = (ev) => {
+            setVoiceUi(false, `Mic error: ${ev.error} (check browser mic permission)`);
+          };
+          recognition.onend = () => {
+            setVoiceUi(false, finalTranscript.trim() ? "Voice converted to text ✓" : "");
+            if (voiceAutoSend.checked && promptInput.value.trim()) {
+              sendMessage();
+            }
+          };
+          recognition.start();
+          return;
+        } catch (err) {
+          console.warn("Web Speech failed, trying MediaRecorder + Puter speech2txt:", err);
+        }
+      }
+
+      // Fallback for browsers without Web Speech API: MediaRecorder -> puter.ai.speech2txt
+      if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
+        try {
+          const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+          recordedChunks = [];
+          mediaRecorder = new MediaRecorder(stream);
+          mediaRecorder.ondataavailable = (e) => {
+            if (e.data.size > 0) recordedChunks.push(e.data);
+          };
+          mediaRecorder.onstop = async () => {
+            stream.getTracks().forEach(t => t.stop());
+            const audioBlob = new Blob(recordedChunks, { type: "audio/webm" });
+            voiceLive.textContent = "Transcribing audio via Puter.js...";
+            try {
+              const res = await puter.ai.speech2txt(audioBlob, {
+                language: (voiceLang.value || "en-US").slice(0, 2)
+              });
+              const txt = typeof res === "string" ? res : (res?.text || "");
+              if (txt) {
+                promptInput.value = (promptInput.value ? promptInput.value + " " : "") + txt;
+                autoResizeTextarea();
+                voiceLive.textContent = "Transcribed ✓";
+                if (voiceAutoSend.checked) sendMessage();
+              } else {
+                voiceLive.textContent = "No speech detected.";
+              }
+            } catch (e) {
+              voiceLive.textContent = "Voice transcription failed: " + (e.message || e);
+            }
+          };
+          mediaRecorder.start();
+          setVoiceUi(true, "🎙 Recording audio... click 🎤 again to transcribe");
+        } catch (err) {
+          voiceLive.textContent = "Microphone access denied or unavailable.";
+        }
+      } else {
+        voiceLive.textContent = "Voice input not supported in this browser.";
+      }
+    });
+
+    /* ==================== TEXTAREA AUTO-RESIZE & SHORTCUTS ==================== */
+    function autoResizeTextarea() {
+      promptInput.style.height = "auto";
+      promptInput.style.height = Math.min(promptInput.scrollHeight, 92) + "px";
+    }
+    promptInput.addEventListener("input", autoResizeTextarea);
+    promptInput.addEventListener("keydown", (e) => {
+      if (e.key === "Enter" && !e.shiftKey) {
+        e.preventDefault();
+        sendMessage();
+      }
+    });
+
+    /* ==================== PUTER.JS RESPONSE EXTRACTION ==================== */
+    function extractPuterText(response) {
+      if (typeof response === "string") return response;
+      if (!response) return "";
+      const content = response?.message?.content ?? response?.text ?? response?.content;
+      if (typeof content === "string") return content;
+      if (Array.isArray(content)) {
+        return content
+          .map(part => (typeof part === "string" ? part : part?.text || ""))
+          .filter(Boolean)
+          .join("\n");
+      }
+      return JSON.stringify(response, null, 2);
+    }
+
+    /* ==================== MAIN SEND WORKFLOW ==================== */
+    async function sendMessage() {
+      if (isBusy) return;
+      const rawText = promptInput.value.trim();
+      if (!rawText && pendingAttachments.length === 0) return;
+
+      if (typeof puter === "undefined") {
+        alert("Puter.js script did not load. Please check your internet connection.");
+        return;
+      }
+
+      // Ensure user is signed in to Puter.js before generating
+      const authed = await refreshPuterAuth(true);
+      if (!authed) {
+        voiceLive.textContent = "Please sign in to your Puter.js account first.";
+        return;
+      }
+
+      isBusy = true;
+      sendBtn.disabled = true;
+      t800Eye.classList.add("scanning");
+      hudStatus.textContent = "ANALYZING INTENT (XGBOOST + ZERO-SHOT)...";
+
+      const currentAttachments = [...pendingAttachments];
+      pendingAttachments = [];
+      renderAttachmentTray();
+      promptInput.value = "";
+      autoResizeTextarea();
+
+      // Transcribe any uploaded audio attachment via Puter.js speech2txt
+      let audioTranscripts = [];
+      for (const att of currentAttachments) {
+        if (att.type === "audio" && att.fileObj && puter.ai?.speech2txt) {
+          hudStatus.textContent = `TRANSCRIBING AUDIO: ${att.name}...`;
+          try {
+            const tr = await puter.ai.speech2txt(att.fileObj);
+            const tStr = typeof tr === "string" ? tr : (tr?.text || "");
+            if (tStr) audioTranscripts.push(`[Audio ${att.name}]: ${tStr}`);
+          } catch (e) {
+            audioTranscripts.push(`[Audio ${att.name}]: (could not transcribe)`);
+          }
+        }
+      }
+
+      const displayUserText = [rawText, ...audioTranscripts].filter(Boolean).join("\n") ||
+        "Please analyze the attached travel media / files.";
+
+      const storedAtts = currentAttachments.map(a => ({
+        type: a.type,
+        name: a.name,
+        previewUrl: a.type === "image" ? a.previewUrl : undefined
+      }));
+
+      // Optimistically render user bubble
+      const userMsgObj = {
+        role: "user",
+        content: displayUserText,
+        attachments: storedAtts,
+        created_at: new Date().toISOString().replace("T", " ").slice(0, 19)
+      };
+      if (messages.length === 0) chatScroll.innerHTML = "";
+      messages.push(userMsgObj);
+      appendMessageDom(userMsgObj, messages.length - 1);
+
+      // Update conversation title if first message
+      if (messages.length === 1 && (convTitleEl.textContent.includes("Session") || convTitleEl.textContent === "New Travel Chat")) {
+        convTitleEl.textContent = displayUserText.slice(0, 48) + (displayUserText.length > 48 ? "..." : "");
+      }
+
+      // Add thinking placeholder
+      const thinkingRow = document.createElement("div");
+      thinkingRow.className = "msg-row assistant";
+      thinkingRow.innerHTML = `
+        <div class="msg-meta">🤖 T-800 Travel AI · Processing</div>
+        <div class="msg-bubble">
+          <div class="thinking-dots">
+            <span></span><span></span><span></span>
+            <em id="thinking-label">Running XGBoost + Zero-Shot TravelPlanner engine...</em>
+          </div>
+        </div>
+      `;
+      chatScroll.appendChild(thinkingRow);
+      scrollToBottom();
+
+      // Persist user message to SQLite
+      apiFetch("/api/messages", {
+        conversation_id: conversationId,
+        role: "user",
+        content: displayUserText,
+        attachments: storedAtts.map(a => ({ type: a.type, name: a.name }))
+      }).catch(() => {});
+
+      try {
+        // 1) Classify & retrieve grounded TravelPlanner + CSV context from Python ML engine
+        const csvContextPieces = currentAttachments
+          .filter(a => a.type === "csv" || a.type === "text")
+          .map(a => `[File: ${a.name}]\n${a.text}`);
+        if (activeCsvSnippet && csvContextPieces.length === 0) {
+          csvContextPieces.push(activeCsvSnippet);
+        }
+        const mediaNames = currentAttachments.map(a => a.name);
+
+        const mlRes = await apiFetch("/api/classify", {
+          query: displayUserText,
+          requested_format: formatSelect.value,
+          csv_snippet: csvContextPieces.join("\n\n"),
+          media_names: mediaNames
+        });
+
+        const selectedModel = modelSelect.value || "gpt-4o-mini";
+        const thinkLabel = document.getElementById("thinking-label");
+        if (thinkLabel) {
+          thinkLabel.textContent = `Intent: ${mlRes.intent} (${Math.round(mlRes.confidence * 100)}%) — Querying ${selectedModel} via Puter.js...`;
+        }
+        hudStatus.textContent = `INTENT: ${mlRes.intent.toUpperCase()} // QUERYING ${selectedModel.toUpperCase()}`;
+
+        // 2) Build Puter.js multimodal conversation history (last 8 turns for continuity)
+        const historyTurns = messages.slice(-9, -1).map(m => ({
+          role: m.role === "assistant" ? "assistant" : "user",
+          content: m.content
+        }));
+
+        const images = currentAttachments.filter(a => a.type === "image" && a.dataUrl);
+        const enrichedUserPrompt = csvContextPieces.length
+          ? `${displayUserText}\n\n--- Attached File / CSV Context ---\n${csvContextPieces.join("\n\n").slice(0, 3500)}`
+          : displayUserText;
+
+        let puterResponse;
+        if (images.length > 0) {
+          const contentParts = [{ type: "text", text: enrichedUserPrompt }];
+          for (const img of images) {
+            contentParts.push({
+              type: "image_url",
+              image_url: { url: img.dataUrl }
+            });
+          }
+          const chatMessages = [
+            { role: "system", content: mlRes.system_prompt },
+            ...historyTurns,
+            { role: "user", content: contentParts }
+          ];
+          try {
+            puterResponse = await puter.ai.chat(chatMessages, { model: selectedModel });
+          } catch (visionErr) {
+            // Fallback to Puter 3-arg vision signature (prompt, imageDataUrl, options)
+            const fallbackPrompt = `${mlRes.system_prompt}\n\nUser Question: ${enrichedUserPrompt}`;
+            puterResponse = await puter.ai.chat(fallbackPrompt, images[0].dataUrl, {
+              model: selectedModel
+            });
+          }
+        } else {
+          const chatMessages = [
+            { role: "system", content: mlRes.system_prompt },
+            ...historyTurns,
+            { role: "user", content: enrichedUserPrompt }
+          ];
+          puterResponse = await puter.ai.chat(chatMessages, { model: selectedModel });
+        }
+
+        const aiText = extractPuterText(puterResponse) || "No response received from model.";
+        thinkingRow.remove();
+
+        const aiMsgObj = {
+          role: "assistant",
+          content: aiText,
+          model: selectedModel,
+          intent: mlRes.intent,
+          confidence: mlRes.confidence,
+          created_at: new Date().toISOString().replace("T", " ").slice(0, 19)
+        };
+        messages.push(aiMsgObj);
+        appendMessageDom(aiMsgObj, messages.length - 1);
+        scrollToBottom();
+
+        // Persist assistant response to SQLite
+        await apiFetch("/api/messages", {
+          conversation_id: conversationId,
+          role: "assistant",
+          content: aiText,
+          model: selectedModel,
+          intent: mlRes.intent,
+          confidence: mlRes.confidence
+        }).catch(() => {});
+
+        hudStatus.textContent = `COMPLETE // ${mlRes.intent.toUpperCase()} (${Math.round(mlRes.confidence * 100)}%)`;
+      } catch (err) {
+        thinkingRow.remove();
+        const errMsg = {
+          role: "assistant",
+          content: `**Error communicating with Puter.js:**\n\`${err?.message || JSON.stringify(err)}\`\n\nPlease make sure you are signed into your **Puter.js** account (click the top-right Puter.js pill) and try again.`,
+          model: modelSelect.value,
+          intent: "System",
+          confidence: 1.0
+        };
+        messages.push(errMsg);
+        appendMessageDom(errMsg, messages.length - 1);
+        scrollToBottom();
+        hudStatus.textContent = "ERROR // CHECK PUTER.JS AUTH OR MODEL";
+      } finally {
+        isBusy = false;
+        sendBtn.disabled = false;
+        t800Eye.classList.remove("scanning");
+        promptInput.focus();
+      }
+    }
+
+    sendBtn.addEventListener("click", sendMessage);
+
+    /* ==================== INIT ==================== */
+    renderAllMessages();
+    refreshPuterAuth(false).then(() => loadPuterModels());
+
+    // If user clicked a quick travel tool in the Streamlit sidebar, prefill and run it
+    if (BOOT.pending_prompt) {
+      promptInput.value = BOOT.pending_prompt;
+      if (BOOT.pending_format) formatSelect.value = BOOT.pending_format;
+      autoResizeTextarea();
+      setTimeout(() => {
+        if (puter?.auth?.isSignedIn?.()) sendMessage();
+      }, 650);
+    }
+  </script>
+</body>
+</html>

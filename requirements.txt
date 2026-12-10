@@ -1,0 +1,22 @@
+# Core Web Framework
+streamlit>=1.38.0
+
+# Machine Learning: XGBoost + Fast Semantic Zero-Shot + Metrics (Accuracy, Precision, Recall)
+xgboost>=2.1.0
+scikit-learn>=1.5.0
+scipy>=1.13.0
+numpy>=1.26.0
+pandas>=2.2.0
+
+# Hugging Face Dataset (osunlp/TravelPlanner)
+datasets>=2.20.0
+huggingface-hub>=0.24.0
+
+# Visualization & Media Handling
+plotly>=5.22.0
+Pillow>=10.4.0
+python-dotenv>=1.0.1
+
+# Optional: For Hugging Face NLI Transformer Zero-Shot (valhalla/distilbart-mnli-12-3),
+# install inside your activated short-path .venv:
+#   .\.venv\Scripts\python.exe -m pip install -r requirements-nli-optional.txt

@@ -1,0 +1,6 @@
+# Optional: Only needed if you click "Enable HuggingFace NLI Transformer Zero-Shot"
+# inside the ML Engine menu. Install inside a short-path virtual environment
+# (or enable Windows LongPathsEnabled) to avoid Windows 260-char path errors with torch.
+transformers>=4.44.0
+torch>=2.3.0
+safetensors>=0.4.3

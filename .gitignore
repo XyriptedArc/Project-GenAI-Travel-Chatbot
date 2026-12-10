@@ -1,0 +1,23 @@
+# Virtual environment
+.venv/
+venv/
+env/
+
+# Python cache
+__pycache__/
+*.py[cod]
+*.pyo
+*.pyd
+
+# Local SQLite database & user sessions (do not commit private accounts/chats)
+travel_chatbot.db
+travel_chatbot.db-shm
+travel_chatbot.db-wal
+*.sqlite3
+
+# Secrets & IDE
+.env
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
