@@ -1,4 +1,4 @@
-# ✈️ T-800 Personal Travel Chatbot (Streamlit + Puter.js + TravelPlanner)
+# ✈️ Personal Travel Planning Chatbot
 
 A personal travel chatbot web application combining **Streamlit** & **Puter.js** (multi-model chat, vision image reading, etc)
 
