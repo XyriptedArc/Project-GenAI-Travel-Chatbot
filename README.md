@@ -1,6 +1,6 @@
 # ✈️ T-800 Personal Travel Chatbot (Streamlit + Puter.js + TravelPlanner)
 
-A personal travel chatbot web application remade from `stramputer`, combining **Streamlit**, **Puter.js** (multi-model chat, vision image reading, speech-to-text), **`osunlp/TravelPlanner`** dataset integration, and an **XGBoost + Zero-Shot** anti-drift ML engine.
+A personal travel chatbot web application combining **Streamlit** & **Puter.js** (multi-model chat, vision image reading, etc)
 
 ## Key Features
 - **Expanded Left Streamlit Menus**: Travel Chatbot, ML Engine (XGBoost & Zero-Shot), Travel CSV & Media Hub, Account & Security, Latest Conversations history, and Quick Table Templates.
