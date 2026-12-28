@@ -25,7 +25,7 @@ Project-GenAI-Travel-Chatbot/
 └── requirements-nli-optional.txt
 ```
 
-## 🚀 Getting Started
+## Getting Started
  
 ### Prerequisites
  
@@ -33,7 +33,7 @@ Project-GenAI-Travel-Chatbot/
 - A Puter.js account (you will be prompted to sign in on first use)
  
 ### Installation
- 
+
 ```bash
 git clone https://github.com/<your-username>/Project-GenAI-Travel-Chatbot.git
 cd Project-GenAI-Travel-Chatbot
@@ -55,3 +55,17 @@ pip install -r requirements-nli-optional.txt
 ```bash
 streamlit run app.py
 ```
+
+## Usage
+ 
+1. Register or log in from the **Account & Security** menu.
+2. Complete the Puter.js sign-in process.
+3. Ask travel questions in **Travel Chatbot**, or attach photos and CSV files.
+4. Open **ML Engine** to view model metrics and retrain.
+5. Use **Travel CSV & Media Hub** to manage uploaded datasets.
+
+## Sources
+ 
+- Datasets          : [TravelPlanner](https://huggingface.co/datasets/osunlp/TravelPlanner) by osunlp
+- App Framework Tool: [Streamlit](https://streamlit.io/)
+- API               : [Puter.js](https://developer.puter.com/)
