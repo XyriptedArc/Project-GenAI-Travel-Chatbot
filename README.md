@@ -11,3 +11,47 @@ A personal travel chatbot web application combining **Streamlit** & **Puter.js**
 - **Light / Dark Mode Switch**: Instant toggle synced across both Streamlit and the Terminator Puter.js HUD.
 - **Structured Table Output**: Automatic Markdown tables (Pros & Cons, Travel Sickness & How to Deal With It, Day-by-Day Itineraries, Budgets, Hotels, Transport, Dining) with one-click **Copy** and **Export CSV**.
 - **User Accounts & Onboarding**: Login/Register with username & password, **first-time Puter.js login notification gate**, auto-resume of the **latest conversation**, **Log Out**, and **Delete Account**.
+
+```text
+Project-GenAI-Travel-Chatbot/
+├── app.py              # Streamlit entry point and UI
+├── bridge_server.py    # Local HTTP bridge between Streamlit, Puter.js, and Python
+├── database.py         # SQLite persistence: users, conversations, feedback
+├── ml_engine.py        # XGBoost + zero-shot classifier and drift protection
+├── puter.html          # Puter.js chat interface (Terminator HUD)
+├── puter_gate.html     # First-time Puter.js login gate
+├── style.css           # Styling
+├── requirements.txt    # Dependencies files to be installed in order to run the program
+└── requirements-nli-optional.txt
+```
+
+## 🚀 Getting Started
+ 
+### Prerequisites
+ 
+- Python 3.10 or newer
+- A Puter.js account (you will be prompted to sign in on first use)
+ 
+### Installation
+ 
+```bash
+git clone https://github.com/<your-username>/Project-GenAI-Travel-Chatbot.git
+cd Project-GenAI-Travel-Chatbot
+ 
+python -m venv .venv
+source .venv/bin/activate        # Windows: .venv\Scripts\activate
+ 
+pip install -r requirements.txt
+```
+ 
+### Optional: Hugging Face NLI zero-shot model
+ 
+```bash
+pip install -r requirements-nli-optional.txt
+```
+ 
+### Run
+ 
+```bash
+streamlit run app.py
+```
